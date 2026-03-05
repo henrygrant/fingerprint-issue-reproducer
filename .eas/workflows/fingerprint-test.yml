@@ -1,38 +1,13 @@
 name: Fingerprint Mismatch Test
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 jobs:
-  # Job 1: Calculate fingerprint using expo/fingerprint library
+  # Job 1: Calculate fingerprint using EAS built-in fingerprint job
   calculate_fingerprint:
     name: Calculate Fingerprint
-    type: run
-    runs_on: linux-medium
-    outputs:
-      ios_fingerprint: ${{ steps.fingerprint.outputs.ios_fingerprint }}
-      android_fingerprint: ${{ steps.fingerprint.outputs.android_fingerprint }}
-    steps:
-      - name: Setup Node.js
-        uses: setup_node
-        with:
-          node_version: 20
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Calculate fingerprints
-        id: fingerprint
-        run: |
-          # Calculate iOS fingerprint
-          ios_fp=$(npx expo-env-info @expo/fingerprint fingerprint:generate --platform ios --json | jq -r '.hash')
-          echo "iOS fingerprint: $ios_fp"
-          set_output ios_fingerprint "$ios_fp"
-
-          # Calculate Android fingerprint
-          android_fp=$(npx expo-env-info @expo/fingerprint fingerprint:generate --platform android --json | jq -r '.hash')
-          echo "Android fingerprint: $android_fp"
-          set_output android_fingerprint "$android_fp"
+    type: fingerprint
 
   # Job 2: Build iOS (will have runtimeVersion set by EAS)
   build_ios:
@@ -53,8 +28,7 @@ jobs:
   # Job 4: Compare fingerprints with build runtimeVersions
   compare:
     name: Compare Fingerprints
-    type: run
-    runs_on: linux-medium
+    type: custom
     needs: [calculate_fingerprint, build_ios, build_android]
     steps:
       - name: Compare iOS
@@ -62,8 +36,8 @@ jobs:
           echo "========================================"
           echo "iOS FINGERPRINT COMPARISON"
           echo "========================================"
-          echo "Calculated fingerprint: ${{ needs.calculate_fingerprint.outputs.ios_fingerprint }}"
-          echo "Build runtimeVersion:   ${{ needs.build_ios.outputs.runtime_version }}"
+          echo "Calculated iOS fingerprint: ${{ needs.calculate_fingerprint.outputs.ios_fingerprint }}"
+          echo "iOS Build runtimeVersion:   ${{ needs.build_ios.outputs.runtime_version }}"
           echo ""
           if [ "${{ needs.calculate_fingerprint.outputs.ios_fingerprint }}" = "${{ needs.build_ios.outputs.runtime_version }}" ]; then
             echo "MATCH - Fingerprints are identical"
@@ -77,8 +51,8 @@ jobs:
           echo "========================================"
           echo "Android FINGERPRINT COMPARISON"
           echo "========================================"
-          echo "Calculated fingerprint: ${{ needs.calculate_fingerprint.outputs.android_fingerprint }}"
-          echo "Build runtimeVersion:   ${{ needs.build_android.outputs.runtime_version }}"
+          echo "Calculated Android fingerprint: ${{ needs.calculate_fingerprint.outputs.android_fingerprint }}"
+          echo "Android Build runtimeVersion:   ${{ needs.build_android.outputs.runtime_version }}"
           echo ""
           if [ "${{ needs.calculate_fingerprint.outputs.android_fingerprint }}" = "${{ needs.build_android.outputs.runtime_version }}" ]; then
             echo "MATCH - Fingerprints are identical"
